@@ -1,17 +1,20 @@
-# spectral tokenisers
+[← Back to the overview](../README.md) · Part 1 of 3 · [Part 2: Bitstream](../2_bitstream/README.md) · [Part 3: Audio tokeniser](../3_audio/README.md)
 
-**Does a richer text format help a language model read a spectrum?**
+# 1 · Strings: does a richer text format help a language model read a spectrum?
+
 A controlled comparison of two ways of writing IR and Raman spectra as text, for predicting molecular structure with a fine-tuned LLM, on the QM9S benchmark used by [SpectraLLM](https://arxiv.org/abs/2508.08441).
+
+![Pipeline: the same peak list is written as text in four ways and each arm fine-tunes the same LLM](figures/pipeline.svg)
 
 ## Result
 
 Four models were trained that differ only in how the spectrum is written as text. Scores are mean ECFP4 Tanimoto similarity between the predicted and the true molecule on 1,000 held-out molecules (0.081 for a random training molecule, 1.0 for a perfect prediction).
 
-![SpectraLLM's format against our format with mode labels, for IR, Raman and IR+Raman](assets/full_string_vs_spectrallm.png)
+![SpectraLLM's format against our format with mode labels, for IR, Raman and IR+Raman](figures/full_string_vs_spectrallm.png)
 
 *Figure 1. SpectraLLM's format (A) against our format with mode labels (B_modes_on). On IR+Raman, similarity rises from 0.235 to 0.349 (+49%) and exact matches from 1.8% to 8.1%. Validity falls from 99.1% to 97.3%.*
 
-![Mean ECFP4 Tanimoto for four arms across IR, Raman and IR+Raman](assets/tanimoto_by_arm.png)
+![Mean ECFP4 Tanimoto for four arms across IR, Raman and IR+Raman](figures/tanimoto_by_arm.png)
 
 *Figure 2. All four arms. Three score about the same; only the arm with mode labels stands apart.*
 
@@ -191,31 +194,21 @@ SpectraLLM does not report IR+Raman for its single model: its joint row also inc
 - A windowed variant (400–1800 cm⁻¹) to measure what a SERS-compatible window costs.
 - SpectraLLM's released 32B adapter on these test molecules, as a reference for scale.
 
-## Repository layout
-```
-configs/      one YAML per arm
-data/         split files and peak lists (QM9S itself is not redistributed)
-prompts/      serialisers for A, A_native and components_v3
-train/        LoRA training script
-eval/         inference, metrics and paired statistics
-results/      per-arm metric tables and figures
-```
+## Files in this folder
 
-## Reproduce
+Results and outputs only; no code. QM9S itself is not redistributed.
 
-```bash
-conda env create -f environment.yml && conda activate spectral-strings
-python data/build_splits.py       # needs QM9S downloaded separately
-python train/train.py --config configs/B_modes_on.yaml
-python eval/predict.py --arm B_modes_on && python eval/score.py
-```
-Four training runs take about a day on one L40S (48 GB).
+| Folder | What it holds |
+|---|---|
+| `experiment_1/` | Molecule table (`molecules.parquet`: mol_id, pt_idx, canonical SMILES, functional groups), the split files, the drop log and the balance report |
+| `experiment_1_phase2/` | Peak assignments with mode labels (`peak_assignments.parquet`), calibration of rebuilt spectra against the QM9S files, PED failures, IR axis diagnosis, token audit |
+| `experiment_1_phase3/` | Training manifest and loss log for each arm |
+| `experiment_1_phase5/` | Every generated SMILES: validation (epochs 1–3) and test (epoch 3), sampling and greedy decoding |
+| `experiment_1_phase6/` | Test-set metrics: per molecule, per arm, paired comparisons, and the published SpectraLLM values |
+| `figures/` | The figures on this page |
 
 ## References
 
 - SpectraLLM: [arXiv:2508.08441](https://arxiv.org/abs/2508.08441)
 - QM9S: Zou et al., [Nature Computational Science (2023)](https://www.nature.com/articles/s43588-023-00550-y)
 
-## Licence
-
-MIT. See `LICENSE`.
