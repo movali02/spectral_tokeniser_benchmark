@@ -23,7 +23,7 @@ The text result has one clear lesson: **most of the gain comes from vibrational 
 | [1b · Reasoning trace](#1b--reasoning-trace-can-the-model-write-its-own-mode-labels) | Can the model write its own mode labels? | Qwen3-8B + LoRA | 0.160 with its own trace, against 0.247 with no trace; **0.340 with the DFT trace** | Done |
 | [1c · RL post-training](#1c--rl-post-training-can-grpo-improve-the-model-without-mode-labels) | Can RL improve the model without mode labels? | Qwen3-8B + LoRA, GRPO | +0.014 on IR and +0.010 on Raman (significant); +0.006 on IR+Raman (not significant) | First run done |
 | [1d · Graph encoder](#1d--graph-transformer-encoder-can-a-graph-learn-the-mode-labels) | Can a graph transformer learn the mode labels? | Graph transformer, 0.8M | Mode-label accuracy 0.45, against 0.36 for the LLM (provisional) | In progress |
-| [1e · In-context assignment](#1e--in-context-assignment-can-an-llm-label-peaks-without-fine-tuning) | Can an LLM label peaks from solved examples, with no training? | Qwen3-8B (FP8), no fine-tuning | Graded peak score 0.556 zero-shot (best of 16 samples: 0.626), against 0.774 for a kNN on 32 similar examples | In progress |
+| [1e · In-context assignment](#1e--in-context-assignment-can-an-llm-label-peaks-without-fine-tuning) | Can an LLM label peaks from solved examples, with no training? | Qwen3-8B and Qwen3-32B (FP8), no fine-tuning | With 32 similar examples, one answer ties with copying the nearest example peak: exact match 0.334 (8B) and 0.354 (32B), against 0.342. Where the correct label is not in the examples, exact match is 0.5–2% | Done |
 | [2 · Bitstream](2_bitstream/README.md) | Can a diffusion model read fixed-width bit fields? | Bit diffusion (CoBit), 41M, from scratch | 0.148, or 0.335 on valid outputs only, against 0.357 for the best string (validation set) | First results |
 | [3 · Audio tokeniser](3_audio/README.md) | Can a speech model read a spectrogram? | Step-Audio-2-mini + LoRA | Baseline 0.190 on 1,000 training molecules; audio arms training | In progress |
 
@@ -169,7 +169,7 @@ The design follows the multi-state encoder of [gRNAde](https://github.com/chaitj
 
 ## 1e · In-context assignment: can an LLM label peaks without fine-tuning?
 
-Parts 1b to 1d train a model to write mode labels. Here we ask a question that comes first: is the correct labelling already in the output distribution of an untrained LLM? Qwen3-8B (thinking on, no fine-tuning) gets the IR and Raman peaks of an unseen molecule. It writes the `[assign]` and `[groups]` blocks of the T1 trace, without `[counts]`. It sees either no examples (zero-shot) or 32 solved examples.
+Parts 1b to 1d train a model to write mode labels. Here we ask a question that comes first: is the correct labelling already in the output distribution of an untrained LLM? Qwen3-8B, and later Qwen3-32B (thinking on, no fine-tuning), gets the IR and Raman peaks of an unseen molecule. It writes the `[assign]` and `[groups]` blocks of the T1 trace, without `[counts]`. It sees either no examples (zero-shot) or 32 solved examples.
 
 ```
 32 solved examples (peaks + DFT labels)     ┐
@@ -193,8 +193,61 @@ Each peak gets a graded score: 1 for the exact label component, 0.75 for the sam
 ![Functional-group balanced accuracy per method and per group](1_strings/figures/icl_groups.png)
 
 - **Functional groups.** Groups derived from the gold labels by rules reach a balanced accuracy of 0.888; kNN on similar examples 0.873; zero-shot Qwen3-8B 0.718.
-- **Next:** the two in-context arms (similar and diverse, 32 examples) for Qwen3-8B have finished sampling and are being scored; Qwen3-32B is running.
-- 100 test molecules (2,163 peaks), examples drawn from 108,369 training molecules. vLLM with prefix caching, FP8 weights and FP8 KV cache, 16,384-token answer budget. The 32-example prompts need up to 35,312 tokens, so they use YaRN ×2; the zero-shot arm is run again with YaRN so the comparison is fair.
+- 100 test molecules (2,163 peaks), examples drawn from 108,369 training molecules. vLLM with prefix caching, FP8 weights and FP8 KV cache, 16,384-token answer budget. The 32-example prompts need up to 35,312 tokens, so they use YaRN ×2; the zero-shot arm is run again with YaRN so the comparison is fair. 16 samples per query for Qwen3-8B, 8 for Qwen3-32B.
+
+### In-context results: 32 examples, Qwen3-8B and Qwen3-32B
+
+![In-context arms for Qwen3-8B and Qwen3-32B: best@k and group accuracy against the no-LLM baselines](1_strings/figures/icl_in_context.png)
+
+| Exact match (IR+Raman) | Copy baseline | Qwen3-8B, 1 answer | Qwen3-8B, best of 16 | Qwen3-32B, 1 answer | Qwen3-32B, best of 8 |
+|---|---|---|---|---|---|
+| No examples (zero-shot) | 0.179 (pool lookup) | 0.111 | 0.187 | – | – |
+| 32 diverse examples | 0.170 | 0.149 | 0.284 | 0.128 | 0.220 |
+| 32 similar examples | 0.342 | 0.334 | 0.451 | 0.354 | 0.444 |
+
+Copy baseline: kNN on the same 32 examples. Zero-shot is the YaRN run (the native-context run gives 0.115, so YaRN changes little).
+
+- **The examples matter, and similar ones most.** Exact match rises from 0.11 with no examples to 0.15 with diverse examples and 0.33 with similar examples.
+- **One answer ties with copying.** With similar examples, Qwen3-8B scores 0.334 (95% CI 0.307–0.364) and Qwen3-32B 0.354 (0.326–0.384), against 0.342 for kNN. On the graded score, both are still below kNN (0.720 and 0.754, against 0.774).
+- **Functional groups.** With similar examples, 0.886 (8B) and 0.909 (32B), against 0.873 for kNN and 0.888 for the rule on gold labels.
+- **Better answers exist, but the model does not choose them.** The majority label of 16 answers reaches 0.364, slightly above copying; the best of 16 (an oracle) reaches 0.451.
+- **Model size helps little.** 32B adds about +0.02 with similar examples. With diverse examples, its exact match falls (0.128) while its graded score rises to kNN's level: it names the right kind of mode in other words.
+
+### Is the copy baseline just copying the same peak?
+
+![Leakage check and kNN exact match by copy distance and by analogue closeness](1_strings/figures/icl_analogue_check.png)
+
+- **A peak at the same position is often a different mode.** kNN on similar examples copies from a peak at the same position for 61% of query peaks, but only 38% of those copies are exactly right (12% with diverse examples).
+- **No leakage.** No test molecule, or a stereo copy of it, is in the pool. The closest similar example has a median Morgan Tanimoto of 0.50 to its query.
+- **Close relatives explain about one third of copying's advantage.** When every pool molecule with Tanimoto ≥ 0.3 to the query is removed, kNN falls from 0.342 to 0.290 exact, still well above the lookup by position (0.179).
+
+### Does the LLM fix copying's mistakes?
+
+![Qwen3-8B and Qwen3-32B against kNN on the same examples: rescue and damage](1_strings/figures/icl_rescue_damage.png)
+
+- **The LLM does not copy the nearest peak:** it agrees with kNN on only 33% of peaks.
+- **With one answer, it breaks more than it fixes.** It fixes 17% of kNN's mistakes and breaks 37% of kNN's correct labels (similar examples); the two cancel. With the majority of 16 answers, it fixes 19.5% and breaks 31%.
+- **Below 1,500 cm⁻¹ (42% of peaks), both methods are weak** (about 10% exact), and the LLM breaks more than half of kNN's few correct labels.
+
+### Can the LLM go beyond its examples?
+
+![Where the LLM's labels come from, and exact match by source](1_strings/figures/icl_label_source.png)
+
+![pass@k and best@k on peaks whose correct label is, or is not, in the examples](1_strings/figures/icl_beyond_context.png)
+
+| Exact match, 1 answer | Correct label in the examples | Correct label NOT in the examples |
+|---|---|---|
+| Qwen3-8B, similar | 0.394 (83% of peaks) | **0.005** (17%) |
+| Qwen3-32B, similar | 0.419 | **0.006** |
+| Qwen3-8B, diverse | 0.227 (62%) | **0.021** (38%) |
+| Qwen3-32B, diverse | 0.197 | **0.018** |
+| Qwen3-8B zero-shot, split by the diverse examples | 0.171 | **0.017** |
+
+- **Almost every correct answer is a label from the examples:** 99.8% with similar examples, about 95% with diverse examples.
+- **Recombining is the main failure.** 12–27% of answers combine parts of the example labels into a new label; these are almost never right (0.6–1.4%).
+- **Where the correct label is not in the examples, the model is right only 0.5–2% of the time**, the same as zero-shot on the same peaks (1.7%). Even any of 16 answers covers only 2.8% of these peaks with similar examples.
+- **In short:** in-context learning finds and chooses labels from the examples; it does not create new correct ones. The examples set a ceiling: 83% of peaks have their label in the similar examples, 62% in the diverse examples.
+- **Next:** the LLM with the Tanimoto cap at 0.3; examples chosen to cover more labels; answers restricted to whole labels; a better way to choose among answers (verifier or RL).
 
 ---
 
