@@ -14,6 +14,7 @@ The text result has one clear lesson: **most of the gain comes from vibrational 
  Part 1b   reasoning trace   the LLM writes its own labels, then the SMILES        (supervised fine-tuning)
  Part 1c   RL post-training  reward the LLM's own answers by Tanimoto              (GRPO)
  Part 1d   graph encoder     a graph transformer predicts labels from the peaks    (in progress)
+ Part 1e   in-context        an untrained LLM labels peaks from 32 solved examples (no training)
 ```
 
 | Part | Question | Model | Headline (IR+Raman, test set, mean ECFP4 Tanimoto unless stated) | Status |
@@ -22,6 +23,7 @@ The text result has one clear lesson: **most of the gain comes from vibrational 
 | [1b · Reasoning trace](#1b--reasoning-trace-can-the-model-write-its-own-mode-labels) | Can the model write its own mode labels? | Qwen3-8B + LoRA | 0.160 with its own trace, against 0.247 with no trace; **0.340 with the DFT trace** | Done |
 | [1c · RL post-training](#1c--rl-post-training-can-grpo-improve-the-model-without-mode-labels) | Can RL improve the model without mode labels? | Qwen3-8B + LoRA, GRPO | +0.014 on IR and +0.010 on Raman (significant); +0.006 on IR+Raman (not significant) | First run done |
 | [1d · Graph encoder](#1d--graph-transformer-encoder-can-a-graph-learn-the-mode-labels) | Can a graph transformer learn the mode labels? | Graph transformer, 0.8M | Mode-label accuracy 0.45, against 0.36 for the LLM (provisional) | In progress |
+| [1e · In-context assignment](#1e--in-context-assignment-can-an-llm-label-peaks-without-fine-tuning) | Can an LLM label peaks from solved examples, with no training? | Qwen3-8B (FP8), no fine-tuning | Graded peak score 0.556 zero-shot (best of 16 samples: 0.626), against 0.774 for a kNN on 32 similar examples | In progress |
 | [2 · Bitstream](2_bitstream/README.md) | Can a diffusion model read fixed-width bit fields? | Bit diffusion (CoBit), 41M, from scratch | 0.148, or 0.335 on valid outputs only, against 0.357 for the best string (validation set) | First results |
 | [3 · Audio tokeniser](3_audio/README.md) | Can a speech model read a spectrogram? | Step-Audio-2-mini + LoRA | Baseline 0.190 on 1,000 training molecules; audio arms training | In progress |
 
@@ -162,6 +164,37 @@ The design follows the multi-state encoder of [gRNAde](https://github.com/chaitj
 - **Mode labels (provisional).** The graph head labels 45% of IR+Raman peaks correctly, against 36% for T1 (Qwen3-8B) and 33% for a lookup table on peak position. It is best in all three conditions.
 - **Not yet a fair comparison.** The graph trained on 4,000 molecules, T1 on 10,000; the graph was scored on 500 of the 1,000 test molecules and counts peaks slightly differently. A matched run (same 10,000 training molecules, T1's exact peaks, T1's scorer) is in progress. If the graph head does not beat T1 there, we stop before LLM training.
 - **Next:** feed the frozen encoder to Qwen3-8B as one soft token per peak, alone (G-T1) or with the string (GS-T1), trained on T1's exact target. Scored with T1's scorer, with a swap test to check that Qwen uses the graph tokens.
+
+---
+
+## 1e · In-context assignment: can an LLM label peaks without fine-tuning?
+
+Parts 1b to 1d train a model to write mode labels. Here we ask a question that comes first: is the correct labelling already in the output distribution of an untrained LLM? Qwen3-8B (thinking on, no fine-tuning) gets the IR and Raman peaks of an unseen molecule. It writes the `[assign]` and `[groups]` blocks of the T1 trace, without `[counts]`. It sees either no examples (zero-shot) or 32 solved examples.
+
+```
+32 solved examples (peaks + DFT labels)     ┐
+   similar: the 32 nearest spectra          │
+   diverse: 32 fixed, spread-out spectra    ├──► Qwen3-8B, thinking on ──► [assign]  one label per peak
+query peaks (IR + Raman, no labels)         ┘    16 samples per query       [groups]  functional groups
+                                                                       ──► score: first sample (pass@1),
+                                                                           best of k samples (best@k)
+```
+
+Each peak gets a graded score: 1 for the exact label component, 0.75 for the same atoms and the same mode family, 0.5 for the same family with a shared atom, 0.25 for the same atoms in another family. A missing line scores 0. We also report exact match. best@k is the expected best of k samples: an oracle upper bound, not a usable prediction.
+
+![Baselines with no reasoning: kNN on the 32 examples and a lookup on the training pool](1_strings/figures/icl_baselines.png)
+
+- **Copying from similar spectra is a strong baseline.** A kNN that copies the label of the nearest peak in the 32 most similar examples scores 0.774 (34% exact). With the 32 diverse examples it scores 0.585 (17% exact). A lookup on peak position over the whole training pool scores 0.634 (18% exact).
+
+![Zero-shot Qwen3-8B: pass@1 and best@k against the baselines](1_strings/figures/icl_zero_shot_8b.png)
+
+- **Zero-shot, Qwen3-8B is below every baseline.** It scores 0.556 for the first sample (12% exact). The best of 16 samples reaches 0.626 (19% exact), still below the pool lookup. 99% of samples give a well-formed answer.
+
+![Functional-group balanced accuracy per method and per group](1_strings/figures/icl_groups.png)
+
+- **Functional groups.** Groups derived from the gold labels by rules reach a balanced accuracy of 0.888; kNN on similar examples 0.873; zero-shot Qwen3-8B 0.718.
+- **Next:** the two in-context arms (similar and diverse, 32 examples) for Qwen3-8B have finished sampling and are being scored; Qwen3-32B is running.
+- 100 test molecules (2,163 peaks), examples drawn from 108,369 training molecules. vLLM with prefix caching, FP8 weights and FP8 KV cache, 16,384-token answer budget. The 32-example prompts need up to 35,312 tokens, so they use YaRN ×2; the zero-shot arm is run again with YaRN so the comparison is fair.
 
 ---
 
