@@ -1,4 +1,4 @@
-[← Back to the overview](../README.md) · [Part 1: Strings](../1_strings/README.md) · Part 2 of 3 · [Part 3: Audio tokeniser](../3_audio/README.md)
+[← Part 1: Tokenisation](../README.md) · [1 · Strings](../1_strings/README.md) · **2 · Bitstream** · [3 · Audio](../3_audio/README.md) · [4 · EC-SERS](../4_ec_sers/README.md)
 
 # 2 · Bitstream: can a diffusion model read a spectrum written as fixed-width bit fields?
 
@@ -8,7 +8,7 @@ The same task as the strings (predict the molecule's SMILES from its IR and Rama
 
 ## Result
 
-Validation set: 500 molecules, each tested with IR, Raman and IR+Raman. The bitstream model is the checkpoint at step 40,000 of 60,000, the best of six checkpoints on validation. The string arms are the Qwen3-8B models from [Part 1](../1_strings/README.md), scored on the same validation prompts. The test set has not been used for the bitstream yet.
+Validation set: 500 molecules, each tested with IR, Raman and IR+Raman. The bitstream model is the checkpoint at step 40,000 of 60,000, the best of six checkpoints on validation. The string arms are the Qwen3-8B models from [Strings](../1_strings/README.md), scored on the same validation prompts. The test set has not been used for the bitstream yet.
 
 ![Validity and Tanimoto on IR+Raman for the bitstream and the three string arms](figures/bits_vs_strings.png)
 
@@ -92,7 +92,7 @@ The model can learn the mapping from spectrum bits to SMILES bits, and it writes
 - **Model.** CoBit's transformer: 8 blocks, width 512, 8 heads, one 12-bit token per position, self-conditioning. 41M parameters, trained from scratch.
 - **Training.** Noise is added to the SMILES bits only (σ from 0.002 to 80); the spectrum stays clean. Loss: binary cross-entropy on the SMILES bits, with EDM weighting. 60,000 steps, batch 256, AdamW, learning rate 3e-4 with cosine decay.
 - **Sampling.** DDIM, 128 steps from σ = 80 to σ = 0.08 on an entropy-based schedule, EMA weights, float32, no guidance, one sample per molecule. Each bit is then set to 1 where P > 0.5, and the 23 symbols are decoded to a SMILES.
-- **Metrics.** The definitions of Part 1: Morgan radius 2, 2,048 bits, binary Tanimoto; targets are stereo-free canonical SMILES.
+- **Metrics.** The definitions used for the strings: Morgan radius 2, 2,048 bits, binary Tanimoto; targets are stereo-free canonical SMILES.
 
 ## Notes
 

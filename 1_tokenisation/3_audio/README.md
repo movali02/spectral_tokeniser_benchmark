@@ -1,10 +1,10 @@
-[← Back to the overview](../README.md) · [Part 1: Strings](../1_strings/README.md) · [Part 2: Bitstream](../2_bitstream/README.md) · Part 3 of 3
+[← Part 1: Tokenisation](../README.md) · [1 · Strings](../1_strings/README.md) · [2 · Bitstream](../2_bitstream/README.md) · **3 · Audio** · [4 · EC-SERS](../4_ec_sers/README.md)
 
 # 3 · Audio tokeniser: can a speech model read a spectrum as a spectrogram?
 
 > **Status: in progress.** Only the baseline arm (`S_on`) has finished, on the quick pass (1,000 training molecules). The audio arms are training now. The numbers below are preliminary.
 
-In [Part 1](../1_strings/README.md), the model did much better when every peak carried a vibrational mode label. Those labels come from a DFT calculation, so real spectra do not have them. This part asks whether a model can read the spectrum itself, as a spectrogram, through the audio encoder of a speech model, and whether that view adds to the string or can replace the mode labels.
+With [strings](../1_strings/README.md), the model did much better when every peak carried a vibrational mode label. Those labels come from a DFT calculation, so real spectra do not have them. This part asks whether a model can read the spectrum itself, as a spectrogram, through the audio encoder of a speech model, and whether that view adds to the string or can replace the mode labels.
 
 The backbone is [Step-Audio-2-mini](https://huggingface.co/stepfun-ai/Step-Audio-2-mini): a Qwen2.5-7B-based language model with an audio encoder and an adaptor. Its encoder reads a [128, T] array, the shape of a log-mel spectrogram. We write the spectrum straight into that shape; no sound file is made.
 
@@ -12,7 +12,7 @@ The backbone is [Step-Audio-2-mini](https://huggingface.co/stepfun-ai/Step-Audio
 
 ## Arms
 
-Same molecules, splits, system prompt, answers, training recipe and batch order as Part 1. Only the user turn changes.
+Same molecules, splits, system prompt, answers, training recipe and batch order as the strings. Only the user turn changes.
 
 | Arm | String in the prompt | Audio | Question it answers | Status |
 |---|---|---|---|---|
@@ -38,8 +38,8 @@ Quick pass: 1,000 training molecules (3,000 prompts), 3 epochs. Validation set: 
 A random molecule from the same split scores 0.081.
 
 - **It learns the task.** All three scores are about twice the random floor.
-- **Not comparable with Part 1.** On the same validation prompts, the Qwen3-8B model with the same string reaches 0.357 on IR+Raman. But it was trained on 10 times as many molecules, with a different base model, tokenizer and training code. `S_on` is the baseline for the audio arms only.
-- **Three epochs is too many at this size.** Validation loss fell from epoch 1 to 2 and rose at epoch 3 (0.83, 0.80, 0.95). The numbers above use epoch 3, the rule applied to every arm. In Part 1, with 10,000 molecules, validation loss was still falling at epoch 3.
+- **Not comparable with the strings.** On the same validation prompts, the Qwen3-8B model with the same string reaches 0.357 on IR+Raman. But it was trained on 10 times as many molecules, with a different base model, tokenizer and training code. `S_on` is the baseline for the audio arms only.
+- **Three epochs is too many at this size.** Validation loss fell from epoch 1 to 2 and rose at epoch 3 (0.83, 0.80, 0.95). The numbers above use epoch 3, the rule applied to every arm. For the strings, with 10,000 molecules, validation loss was still falling at epoch 3.
 
 ![Validity, exact match and validation loss per epoch for S_on](figures/S_on_train1000_details.png)
 
@@ -77,17 +77,17 @@ Mean tokens per training example (Step-Audio tokenizer; system prompt, prompt an
 ## Design
 
 - **Model.** Step-Audio-2-mini. The audio encoder (637M parameters) is frozen. The adaptor (14.9M) is trained in full, and the language model gets LoRA, rank 16, alpha 32, on all 196 attention and MLP projections. 55.3M trainable parameters in all.
-- **Recipe.** As in Part 1: learning rate 1e-4, 5% warm-up then cosine decay, 3 epochs, effective batch 16, loss on the answer tokens only, seed 20261001. Hugging Face and PEFT, on one L40S.
+- **Recipe.** As for the strings: learning rate 1e-4, 5% warm-up then cosine decay, 3 epochs, effective batch 16, loss on the answer tokens only, seed 20261001. Hugging Face and PEFT, on one L40S.
 - **Prompt.** Step-Audio's own chat format. In the audio arms the string is unchanged, and the spectrogram goes just before the final instruction. `AUD` has no peak list, no counts and no mode labels.
 - **Data checks.** The spectra are joined to molecules through the molecule table, and every cached spectrum is checked against the peak lists in the prompts before training (IR 424 of 424 and Raman 259 of 259 peaks found).
-- **Metrics.** The definitions of Part 1. The test set is used once, at the end.
+- **Metrics.** The definitions used for the strings. The test set is used once, at the end.
 
 ## Next
 
 - Finish `AUD`, `S_on_AUD` and `S_off_AUD` on the quick pass, then run all four on 10,000 molecules.
 - Run the shuffled-audio controls and `S_off`.
 - Compare with sonification, a second way to turn a spectrum into audio (each peak becomes a decaying tone).
-- Apply the same view to EC-SERS, where spectra change over time, which suits an audio model better.
+- Apply the same view to EC-SERS, where spectra change over time, which suits an audio model better: see [EC-SERS](../4_ec_sers/README.md).
 
 ## Files in this folder
 

@@ -1,4 +1,4 @@
-[← Back to the overview](../README.md) · Part 1 of 3 · [Part 2: Bitstream](../2_bitstream/README.md) · [Part 3: Audio tokeniser](../3_audio/README.md)
+[← Part 1: Tokenisation](../README.md) · **1 · Strings** · [2 · Bitstream](../2_bitstream/README.md) · [3 · Audio](../3_audio/README.md) · [4 · EC-SERS](../4_ec_sers/README.md)
 
 # 1 · Strings: does a richer text format help a language model read a spectrum?
 
@@ -76,6 +76,28 @@ Each row compares two arms on the same 1,000 molecules. The interval is the plau
 Bootstrap intervals use 10,000 resamples. One training run per arm, so the intervals do not include variation between seeds.
 
 **What it shows.** Adding mode labels gives a gain of 0.06 to 0.10 whose interval is far from zero for every kind of spectrum. Changing only the format gives at most 0.012, and its interval includes zero for IR alone and for Raman alone. Correcting SpectraLLM's IR axis makes no detectable difference.
+
+## With the full training set (108,369 molecules)
+
+We trained again on all eligible molecules in SpectraLLM's training pool: 108,369 molecules, 1 epoch (as in SpectraLLM). The test set is the same 1,000 molecules.
+
+![Tanimoto and exact match at 10,000 and 108,369 training molecules](figures/scale_10k_vs_108k.png)
+
+- **The gap grows with more data.** Our full string scores 0.570 against 0.411 for SpectraLLM's format (+0.159, Holm-corrected Wilcoxon p ≈ 2 × 10⁻⁴²; +0.114 at 10K). Exact match doubles, from 16.9% to 34.0%.
+- **No loss in validity:** 99.4% against 99.5% (p = 0.76). At 10K it was 97.3% against 99.1%.
+- **Above SpectraLLM's published IR+Raman model** (0.532), which uses Qwen3-32B, a model 4 times larger, on about the same number of training molecules (their 104,948). This holds on every similarity metric in the table; validity is about the same. Fraggle is left out because the two studies compute it differently.
+
+| IR+Raman, test | A, 10K | Our string, 10K | A, 108K | Our string, 108K | SpectraLLM published (32B, IR+Raman model) |
+|---|---|---|---|---|---|
+| Tanimoto ↑ | 0.235 | 0.349 | 0.411 | **0.570** | 0.532 |
+| Exact match ↑ | 1.8% | 8.1% | 16.9% | **34.0%** | not reported |
+| Cosine ↑ | 0.364 | 0.484 | 0.534 | **0.673** | 0.629 |
+| MACCS ↑ | 0.523 | 0.686 | 0.708 | **0.836** | 0.736 |
+| Functional groups ↑ | 0.811 | 0.893 | 0.911 | **0.955** | 0.883 |
+| MCES ↓ | 5.78 | 3.95 | 3.71 | **2.40** | 3.03 |
+| Validity ↑ | 99.1% | 97.3% | 99.5% | 99.4% | 99.6% |
+
+A = SpectraLLM's text format, trained by us on Qwen3-8B. Published values: SpectraLLM, Table 19 ("QM9s retrained"). They score valid outputs only; we score an invalid output as 0, which changes our numbers by less than 0.003 at 99.5% validity. Our test molecules are a subset of their test split. One training run per arm.
 
 ## Design
 
@@ -211,4 +233,3 @@ Results and outputs only; no code. QM9S itself is not redistributed.
 
 - SpectraLLM: [arXiv:2508.08441](https://arxiv.org/abs/2508.08441)
 - QM9S: Zou et al., [Nature Computational Science (2023)](https://www.nature.com/articles/s43588-023-00550-y)
-
