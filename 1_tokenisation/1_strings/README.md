@@ -216,19 +216,6 @@ SpectraLLM does not report IR+Raman for its single model: its joint row also inc
 - A windowed variant (400–1800 cm⁻¹) to measure what a SERS-compatible window costs.
 - SpectraLLM's released 32B adapter on these test molecules, as a reference for scale.
 
-## Files in this folder
-
-Results and outputs only; no code. QM9S itself is not redistributed.
-
-| Folder | What it holds |
-|---|---|
-| `experiment_1/` | Molecule table (`molecules.parquet`: mol_id, pt_idx, canonical SMILES, functional groups), the split files, the drop log and the balance report |
-| `experiment_1_phase2/` | Peak assignments with mode labels (`peak_assignments.parquet`), calibration of rebuilt spectra against the QM9S files, PED failures, IR axis diagnosis, token audit |
-| `experiment_1_phase3/` | Training manifest and loss log for each arm |
-| `experiment_1_phase5/` | Every generated SMILES: validation (epochs 1–3) and test (epoch 3), sampling and greedy decoding |
-| `experiment_1_phase6/` | Test-set metrics: per molecule, per arm, paired comparisons, and the published SpectraLLM values |
-| `figures/` | The figures on this page |
-
 ## References
 
 - SpectraLLM: [arXiv:2508.08441](https://arxiv.org/abs/2508.08441)

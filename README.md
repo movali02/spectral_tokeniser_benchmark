@@ -41,7 +41,7 @@ Part 2                                    ▼
 2_llm_training/     1_sft/       2_icl/         3_rl/
 ```
 
-Each folder has a README written as a short article, with its figures. The string, bitstream and audio folders also hold their computed results. There is no code, model weights, QM9S files or experimental spectra.
+Each folder has a README written as a short article, with its figures. The repository holds pages and figures only: no code, data files, model weights or spectra.
 
 ## References
 
